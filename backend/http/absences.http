@@ -1,0 +1,44 @@
+# Absences. Start BackendApplication, then run top to bottom.
+
+@baseUrl = http://localhost:8080
+
+### 200 – Andrei Neagu's absences this school year (two unexcused, at Matematică)
+GET {{baseUrl}}/api/students/15/absences
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 201 – Ana Florea absent at Matematică today (teacher: Ionescu); the script remembers the id
+POST {{baseUrl}}/api/absences
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2 }
+
+> {% client.global.set("absenceId", response.body.id); client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+### 200 – she brought a medical note: excuse it
+PUT {{baseUrl}}/api/absences/{{absenceId}}/excused
+Content-Type: application/json
+
+{ "excused": true }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 400 – the absence must be recorded by the teacher of that subject in her class
+POST {{baseUrl}}/api/absences
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 1 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 404 – no such absence
+PUT {{baseUrl}}/api/absences/999/excused
+Content-Type: application/json
+
+{ "excused": true }
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+

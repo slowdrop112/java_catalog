@@ -1,0 +1,146 @@
+# Student API examples. Start BackendApplication, then click the green ▶ next to any request.
+# The response opens below; every request shows its expected status in the title.
+
+@baseUrl = http://localhost:8080
+
+### 200 – all students, sorted by name, each with their current class ("10A") or null
+GET {{baseUrl}}/api/students
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – search by first name, last name or registration number
+GET {{baseUrl}}/api/students?search=ma
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – one student
+GET {{baseUrl}}/api/students/18
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – a student who left for another school: currentClass is null, but the student still exists
+GET {{baseUrl}}/api/students/17
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – no such student
+GET {{baseUrl}}/api/students/999
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 400 – the id is not a number
+GET {{baseUrl}}/api/students/abc
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 201 – add a student who comes from another school into 9B (class 4).
+# Students are never deleted, so this stays in the database. Running it twice gives 409 (email already used).
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "Andreea",
+  "lastName": "Petrescu",
+  "fatherInitial": "V.",
+  "email": "andreea.petrescu@catalog.test",
+  "birthDate": "2011-05-20",
+  "registrationNumber": "2026009",
+  "classId": 4,
+  "startReason": "TRANSFERRED_IN"
+}
+
+> {% client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+
+### 400 – invalid fields: the response lists every wrong field under "errors"
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "",
+  "lastName": "Ionescu",
+  "fatherInitial": "M.",
+  "email": "not-an-email",
+  "birthDate": "2090-01-01",
+  "registrationNumber": "2026010",
+  "classId": 4,
+  "startReason": "ADMITTED"
+}
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 409 – email already used by another user (here: a teacher)
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "Test",
+  "lastName": "Duplicat",
+  "fatherInitial": "T.",
+  "email": "andrei.popescu@catalog.test",
+  "birthDate": "2011-01-01",
+  "registrationNumber": "2026011",
+  "classId": 4,
+  "startReason": "ADMITTED"
+}
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 400 – a new student can only be ADMITTED or TRANSFERRED_IN
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "Test",
+  "lastName": "Repetent",
+  "fatherInitial": "R.",
+  "email": "test.repetent@catalog.test",
+  "birthDate": "2011-01-01",
+  "registrationNumber": "2026012",
+  "classId": 4,
+  "startReason": "REPEATING"
+}
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – unknown class
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "Test",
+  "lastName": "Clasa",
+  "fatherInitial": "C.",
+  "email": "test.clasa@catalog.test",
+  "birthDate": "2011-01-01",
+  "registrationNumber": "2026013",
+  "classId": 99,
+  "startReason": "ADMITTED"
+}
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 200 – update personal data (fix a typo in the name)
+PUT {{baseUrl}}/api/students/18
+Content-Type: application/json
+
+{
+  "firstName": "Ana",
+  "lastName": "Florea",
+  "fatherInitial": "S.",
+  "email": "ana.florea@catalog.test",
+  "birthDate": "2011-03-09"
+}
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+

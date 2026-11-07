@@ -1,0 +1,94 @@
+# Enrollments: a student's history and moves. Start BackendApplication, then run top to bottom.
+# The moves use a test student created below, so the demo students are left untouched.
+# Running the file a second time: the first POST gives 409 (email used) - change the email and registration number.
+
+@baseUrl = http://localhost:8080
+
+### 200 – Ioana Lazăr: 9B from September 2025, then 9A from February 2026 (class change)
+GET {{baseUrl}}/api/students/12/enrollments
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – Robert Pavel: 9A in the 2025 cohort, repeated 9th grade in the 2026 cohort
+GET {{baseUrl}}/api/students/22/enrollments
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 201 – a test student in 9B; the script remembers the id
+POST {{baseUrl}}/api/students
+Content-Type: application/json
+
+{
+  "firstName": "Test",
+  "lastName": "Mutare",
+  "fatherInitial": "T.",
+  "email": "test.mutare@catalog.test",
+  "birthDate": "2011-06-01",
+  "registrationNumber": "2026090",
+  "classId": 4,
+  "startReason": "ADMITTED"
+}
+
+> {% client.global.set("studentId", response.body.id); client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+### 400 – a class change stays in the same grade level (9B -> 10A is not allowed)
+POST {{baseUrl}}/api/students/{{studentId}}/class-change
+Content-Type: application/json
+
+{ "classId": 1 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – already in 9B
+POST {{baseUrl}}/api/students/{{studentId}}/class-change
+Content-Type: application/json
+
+{ "classId": 4 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 200 – 9B -> 9A: currentClass in the response is now 9A
+POST {{baseUrl}}/api/students/{{studentId}}/class-change
+Content-Type: application/json
+
+{ "classId": 3 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – the history now has two periods
+GET {{baseUrl}}/api/students/{{studentId}}/enrollments
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 400 – leaving needs a reason TRANSFERRED_OUT or WITHDRAWN (GRADUATED happens when the year is finalized)
+POST {{baseUrl}}/api/students/{{studentId}}/departure
+Content-Type: application/json
+
+{ "reason": "GRADUATED" }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 200 – the student moves to another school: currentClass becomes null, the student and history stay
+POST {{baseUrl}}/api/students/{{studentId}}/departure
+Content-Type: application/json
+
+{ "reason": "TRANSFERRED_OUT" }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 409 – no longer enrolled, so no further moves
+POST {{baseUrl}}/api/students/{{studentId}}/class-change
+Content-Type: application/json
+
+{ "classId": 4 }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+

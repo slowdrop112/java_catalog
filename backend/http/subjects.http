@@ -1,0 +1,87 @@
+# Subjects. Start BackendApplication, then click ▶ next to a request (top to bottom: some depend on earlier ones).
+
+@baseUrl = http://localhost:8080
+
+### 200 – all subjects (each with an "active" flag)
+GET {{baseUrl}}/api/subjects
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – one subject
+GET {{baseUrl}}/api/subjects/1
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – no such subject
+GET {{baseUrl}}/api/subjects/99
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 200 – who can teach Matematică: Popescu and Ionescu
+GET {{baseUrl}}/api/subjects/1/teachers
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – which classes study Matematică this year, and with whom
+GET {{baseUrl}}/api/subjects/1/classes
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 201 – a new subject (stays in the database: subjects are never deleted)
+POST {{baseUrl}}/api/subjects
+Content-Type: application/json
+
+{ "name": "Chimie" }
+
+> {% client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+
+### 409 – the same name again
+POST {{baseUrl}}/api/subjects
+Content-Type: application/json
+
+{ "name": "Chimie" }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 409 – renaming Latină to a name that already exists
+PUT {{baseUrl}}/api/subjects/7
+Content-Type: application/json
+
+{ "name": "Istorie", "active": true }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 200 – deactivate Latină: its grades stay, but it can no longer be added to a curriculum
+PUT {{baseUrl}}/api/subjects/7
+Content-Type: application/json
+
+{ "name": "Latină", "active": false }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 400 – try to add the deactivated Latină to 10A (Dumitrescu teaches it)
+PUT {{baseUrl}}/api/classes/1/subjects/7
+Content-Type: application/json
+
+{ "teacherId": 3 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 200 – reactivate Latină
+PUT {{baseUrl}}/api/subjects/7
+Content-Type: application/json
+
+{ "name": "Latină", "active": true }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+

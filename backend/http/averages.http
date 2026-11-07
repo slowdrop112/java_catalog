@@ -1,0 +1,65 @@
+# Averages, catalog, ranking and school years. Start BackendApplication, then click ▶ next to a request.
+# The current school year has only just started (no exams yet), so its averages are mostly incomplete;
+# 2025-2026 is a complete year (demo migration V6).
+
+@baseUrl = http://localhost:8080
+
+### 200 – all school years, newest first, with their semester dates
+GET {{baseUrl}}/api/school-years
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – the current school year
+GET {{baseUrl}}/api/school-years/current
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – no such school year
+GET {{baseUrl}}/api/school-years/2040
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 200 – Ștefan Munteanu in 2025-2026: Fizică annual 4, re-exam 8 -> final 6; status PROMOTED
+GET {{baseUrl}}/api/students/9/averages?schoolYear=2025
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – Robert Pavel in 2025-2026: Matematică, Informatică, Fizică failed -> REPEATING
+GET {{baseUrl}}/api/students/22/averages?schoolYear=2025
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – Ana Florea this year: grades so far, semesters still incomplete (no exams yet) -> INCOMPLETE
+GET {{baseUrl}}/api/students/18/averages
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – Ana was not in high school in 2025-2026
+GET {{baseUrl}}/api/students/18/averages?schoolYear=2025
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 200 – the catalog of class 1 (9A in 2025-2026): every student, every subject, averages and status
+GET {{baseUrl}}/api/classes/1/catalog?schoolYear=2025
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – the 2025-2026 ranking of that class (ties share a place; Robert is ranked too, by his general average)
+GET {{baseUrl}}/api/classes/1/ranking?schoolYear=2025
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – the same class this year (10A): nobody has a general average yet, so nobody is ranked
+GET {{baseUrl}}/api/classes/1/ranking
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+

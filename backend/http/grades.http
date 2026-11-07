@@ -1,0 +1,157 @@
+# Grades. Start BackendApplication, then run top to bottom (some requests depend on earlier ones).
+# Ana Florea (18) is in 9A, where Matematică is taught by Elena Ionescu (2). 2025-2026 is already finalized.
+# Regular and exam grades must state their semester (1 or 2), and the date must fall in it; re-exams have none.
+
+@baseUrl = http://localhost:8080
+
+### 200 – Ana's grades this school year, by subject and date
+GET {{baseUrl}}/api/students/18/grades
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – her grades in 2025-2026: none, she started high school in 2026
+GET {{baseUrl}}/api/students/18/grades?schoolYear=2025
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – no such school year
+GET {{baseUrl}}/api/students/18/grades?schoolYear=2030
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 201 – Ionescu gives Ana a 9 at Matematică today; the script remembers the new grade's id
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 9, "type": "REGULAR", "semester": 1 }
+
+> {% client.global.set("gradeId", response.body.id); client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+### 200 – correct the score (a typo: it was an 8)
+PUT {{baseUrl}}/api/grades/{{gradeId}}
+Content-Type: application/json
+
+{ "score": 8 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 400 – Popescu does not teach Matematică in 9A
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 1, "score": 9, "type": "REGULAR", "semester": 1 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – 9A does not study Latină
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 7, "teacherId": 3, "score": 9, "type": "REGULAR", "semester": 1 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – a score must be between 1 and 10
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 11, "type": "REGULAR", "semester": 1 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – a date in the future
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 9, "type": "REGULAR", "semester": 1, "givenOn": "2030-01-15" }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 409 – 2025-2026 is finalized (Alexandru Popa was in 9A then, Matematică with Ionescu)
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 7, "subjectId": 1, "teacherId": 2, "score": 9, "type": "REGULAR", "semester": 2, "givenOn": "2026-03-10" }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 201 – Ana's exam at Matematică this semester
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 7, "type": "EXAM", "semester": 1 }
+
+> {% client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+
+### 409 – only one exam per subject and semester
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 10, "type": "EXAM", "semester": 1 }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 400 – the semester is required for regular and exam grades
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 9, "type": "REGULAR" }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – today is in semester 1, so the grade cannot count for semester 2
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 9, "type": "REGULAR", "semester": 2 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – a re-exam belongs to no semester
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 6, "type": "REEXAM", "semester": 1 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – re-exams only after the school year is closed (in June)
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 18, "subjectId": 1, "teacherId": 2, "score": 6, "type": "REEXAM" }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 201 – a grade for Tudor Moldovan from before he left (late entry: he was still in 10B on that day)
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 17, "subjectId": 4, "teacherId": 3, "score": 9, "type": "REGULAR", "semester": 1, "givenOn": "2026-10-20" }
+
+> {% client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+
+### 400 – but not after he left (2 November)
+POST {{baseUrl}}/api/grades
+Content-Type: application/json
+
+{ "studentId": 17, "subjectId": 4, "teacherId": 3, "score": 9, "type": "REGULAR", "semester": 1, "givenOn": "2026-11-05" }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+

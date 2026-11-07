@@ -1,0 +1,200 @@
+# Teachers. Start BackendApplication, then run the requests top to bottom (some depend on earlier ones).
+# Demo data: Popescu (1) Matematică+Fizică, homeroom 10A; Ionescu (2) Informatică+Matematică, homeroom 9A;
+# Dumitrescu (3) Română+Latină, homeroom 10B; Stan (4) Engleză; Georgescu (5) Istorie, homeroom 9B; Marin (6) Fizică.
+
+@baseUrl = http://localhost:8080
+
+### 200 – all teachers, each with subjects and the class they lead this year (or null)
+GET {{baseUrl}}/api/teachers
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – only homeroom teachers
+GET {{baseUrl}}/api/teachers?homeroom=true
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – only teachers who are not homeroom teachers
+GET {{baseUrl}}/api/teachers?homeroom=false
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – only active teachers
+GET {{baseUrl}}/api/teachers?active=true
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – one teacher
+GET {{baseUrl}}/api/teachers/1
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – no such teacher
+GET {{baseUrl}}/api/teachers/999
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 200 – what Popescu teaches this year, in which classes
+GET {{baseUrl}}/api/teachers/1/classes
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### ---------- New teachers ----------
+
+### 201 – a new Fizică teacher; the script below remembers the new id as {{newTeacherId}}
+POST {{baseUrl}}/api/teachers
+Content-Type: application/json
+
+{
+  "firstName": "Adrian",
+  "lastName": "Neagoe",
+  "email": "adrian.neagoe@catalog.test",
+  "birthDate": "1990-04-11",
+  "subjectIds": [3]
+}
+
+> {% client.global.set("newTeacherId", response.body.id); client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+### 400 – a teacher must teach at least one subject
+POST {{baseUrl}}/api/teachers
+Content-Type: application/json
+
+{
+  "firstName": "Fara",
+  "lastName": "Materii",
+  "email": "fara.materii@catalog.test",
+  "birthDate": "1990-01-01",
+  "subjectIds": []
+}
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – subject 99 does not exist
+POST {{baseUrl}}/api/teachers
+Content-Type: application/json
+
+{
+  "firstName": "Materie",
+  "lastName": "Inexistenta",
+  "email": "materie.inexistenta@catalog.test",
+  "birthDate": "1990-01-01",
+  "subjectIds": [3, 99]
+}
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 409 – email already used
+POST {{baseUrl}}/api/teachers
+Content-Type: application/json
+
+{
+  "firstName": "Elena",
+  "lastName": "Ionescu",
+  "email": "elena.ionescu@catalog.test",
+  "birthDate": "1982-07-25",
+  "subjectIds": [2]
+}
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### ---------- Subjects a teacher can teach ----------
+
+### 200 – Stan can now also teach Limba română
+PUT {{baseUrl}}/api/teachers/4/subjects
+Content-Type: application/json
+
+{ "subjectIds": [5, 4] }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – and removing it again works, because she never taught it
+PUT {{baseUrl}}/api/teachers/4/subjects
+Content-Type: application/json
+
+{ "subjectIds": [5] }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 409 – Popescu already gave Fizică grades, so Fizică cannot be removed from him
+PUT {{baseUrl}}/api/teachers/1/subjects
+Content-Type: application/json
+
+{ "subjectIds": [1] }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 400 – at least one subject
+PUT {{baseUrl}}/api/teachers/4/subjects
+Content-Type: application/json
+
+{ "subjectIds": [] }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### ---------- Active / inactive ----------
+
+### 409 – Georgescu is homeroom teacher of 9B: assign another homeroom teacher first
+PUT {{baseUrl}}/api/teachers/5/active
+Content-Type: application/json
+
+{ "active": false }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 409 – Marin teaches Fizică in 10A this year (in the demo data; 200 if you moved 10A's Fizică to Popescu)
+PUT {{baseUrl}}/api/teachers/6/active
+Content-Type: application/json
+
+{ "active": false }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 200 – the new teacher teaches nothing yet, so they can be deactivated
+PUT {{baseUrl}}/api/teachers/{{newTeacherId}}/active
+Content-Type: application/json
+
+{ "active": false }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – and reactivated
+PUT {{baseUrl}}/api/teachers/{{newTeacherId}}/active
+Content-Type: application/json
+
+{ "active": true }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### ---------- Personal data ----------
+
+### 200 – update personal data
+PUT {{baseUrl}}/api/teachers/1
+Content-Type: application/json
+
+{
+  "firstName": "Andrei",
+  "lastName": "Popescu",
+  "email": "andrei.popescu@catalog.test",
+  "birthDate": "1975-03-12"
+}
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+

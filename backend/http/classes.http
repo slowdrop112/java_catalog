@@ -1,0 +1,168 @@
+# Classes, homeroom teachers and curriculum. Start BackendApplication, then click ▶ next to a request
+# (top to bottom: some depend on earlier ones).
+# Homeroom teachers in the demo data: Popescu (1) -> 10A, Ionescu (2) -> 9A, Dumitrescu (3) -> 10B,
+# Georgescu (5) -> 9B. Stan (4) and Marin (6) are free.
+
+@baseUrl = http://localhost:8080
+
+### 200 – this school year's classes (9A, 9B, 10A, 10B) with homeroom teacher and number of students
+GET {{baseUrl}}/api/classes
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – one class
+GET {{baseUrl}}/api/classes/1
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 404 – no such class
+GET {{baseUrl}}/api/classes/99
+
+> {% client.test("status 404", () => client.assert(response.status === 404, "expected 404, got " + response.status)); %}
+
+
+### 200 – students currently in 10A (Ioana Lazăr is here after changing class; Robert Pavel repeats in 9A)
+GET {{baseUrl}}/api/classes/1/students
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – what 10A studies this year and who teaches it (Matematică: Popescu; it was Ionescu last year)
+GET {{baseUrl}}/api/classes/1/subjects
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – 9B: Irina Voicu is here after transferring in
+GET {{baseUrl}}/api/classes/4/students
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### ---------- Homeroom teacher: at most one class at a time ----------
+
+### 409 – Ionescu is already homeroom teacher of 9A (2026-2030), which overlaps with 10A
+PUT {{baseUrl}}/api/classes/1/homeroom-teacher
+Content-Type: application/json
+
+{ "teacherId": 2 }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 200 – Marin is free, so she can take over 10A
+PUT {{baseUrl}}/api/classes/1/homeroom-teacher
+Content-Type: application/json
+
+{ "teacherId": 6 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – and back to Popescu (now free again, since 10A was his only class)
+PUT {{baseUrl}}/api/classes/1/homeroom-teacher
+Content-Type: application/json
+
+{ "teacherId": 1 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### ---------- New classes ----------
+
+### 201 – a new 9C, starting this school year, with Stan as homeroom teacher (stays in the database)
+POST {{baseUrl}}/api/classes
+Content-Type: application/json
+
+{ "section": "C", "specialization": "Științe ale naturii", "startYear": 2026, "homeroomTeacherId": 4 }
+
+> {% client.test("status 201", () => client.assert(response.status === 201, "expected 201, got " + response.status)); %}
+
+
+### 409 – 9C exists now
+POST {{baseUrl}}/api/classes
+Content-Type: application/json
+
+{ "section": "C", "specialization": "Științe ale naturii", "startYear": 2026, "homeroomTeacherId": 6 }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 409 – Popescu's 10A runs until 2029, so he cannot take a class starting in 2027
+POST {{baseUrl}}/api/classes
+Content-Type: application/json
+
+{ "section": "A", "specialization": "Matematică-Informatică", "startYear": 2027, "homeroomTeacherId": 1 }
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 400 – a class cannot start in a past school year
+POST {{baseUrl}}/api/classes
+Content-Type: application/json
+
+{ "section": "D", "specialization": "Filologie", "startYear": 2024, "homeroomTeacherId": 6 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 400 – invalid section
+POST {{baseUrl}}/api/classes
+Content-Type: application/json
+
+{ "section": "d1", "specialization": "Filologie", "startYear": 2027, "homeroomTeacherId": 6 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### ---------- Curriculum ----------
+
+### 400 – Ionescu does not teach Istorie
+PUT {{baseUrl}}/api/classes/1/subjects/6
+Content-Type: application/json
+
+{ "teacherId": 2 }
+
+> {% client.test("status 400", () => client.assert(response.status === 400, "expected 400, got " + response.status)); %}
+
+
+### 200 – add Istorie to 10A, taught by Georgescu
+PUT {{baseUrl}}/api/classes/1/subjects/6
+Content-Type: application/json
+
+{ "teacherId": 5 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 204 – remove it again (no grades or absences recorded yet)
+DELETE {{baseUrl}}/api/classes/1/subjects/6
+
+> {% client.test("status 204", () => client.assert(response.status === 204, "expected 204, got " + response.status)); %}
+
+
+### 409 – Matematică cannot be removed from 10A: grades were already given
+DELETE {{baseUrl}}/api/classes/1/subjects/1
+
+> {% client.test("status 409", () => client.assert(response.status === 409, "expected 409, got " + response.status)); %}
+
+
+### 200 – change who teaches Fizică in 10A (Marin -> Popescu; both teach Fizică)
+PUT {{baseUrl}}/api/classes/1/subjects/3
+Content-Type: application/json
+
+{ "teacherId": 1 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
+
+### 200 – and back to Marin
+PUT {{baseUrl}}/api/classes/1/subjects/3
+Content-Type: application/json
+
+{ "teacherId": 6 }
+
+> {% client.test("status 200", () => client.assert(response.status === 200, "expected 200, got " + response.status)); %}
+
